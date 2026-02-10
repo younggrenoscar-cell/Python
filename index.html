@@ -1,0 +1,94 @@
+import pygame
+import random
+
+# --- Configuration ---
+SCREEN_WIDTH, SCREEN_HEIGHT = 800, 450
+GRAVITY = 0.25
+THRUST = -0.6
+MAX_SPEED = 7
+COLOR_NEON_CYAN = (0, 255, 255)
+COLOR_NEON_PINK = (255, 20, 147)
+
+class Ship:
+    def __init__(self):
+        self.rect = pygame.Rect(100, SCREEN_HEIGHT // 2, 30, 20)
+        self.velocity = 0
+
+    def apply_physics(self, is_thrusting):
+        if is_thrusting:
+            self.velocity += THRUST
+        else:
+            self.velocity += GRAVITY
+        
+        # Limit speed so it doesn't feel floaty
+        self.velocity = max(-MAX_SPEED, min(self.velocity, MAX_SPEED))
+        self.rect.y += self.velocity
+
+    def draw(self, surface):
+        pygame.draw.rect(surface, COLOR_NEON_CYAN, self.rect, 2)
+
+class Obstacle:
+    def __init__(self, x):
+        self.gap = 160
+        self.width = 50
+        self.top_h = random.randint(50, SCREEN_HEIGHT - self.gap - 50)
+        self.top_rect = pygame.Rect(x, 0, self.width, self.top_h)
+        self.bot_rect = pygame.Rect(x, self.top_h + self.gap, self.width, SCREEN_HEIGHT)
+
+    def update(self):
+        self.top_rect.x -= 5
+        self.bot_rect.x -= 5
+
+# --- Main Game Loop ---
+def main():
+    pygame.init()
+    screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
+    clock = pygame.time.Clock()
+    
+    player = Ship()
+    obstacles = [Obstacle(600), Obstacle(900), Obstacle(1200)]
+    running = True
+
+    while running:
+        screen.fill((10, 10, 25)) # Dark background
+        is_pressing = False
+
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+
+        # Input Handling (Hold Space to Fly)
+        keys = pygame.key.get_pressed()
+        if keys[pygame.K_SPACE]:
+            is_pressing = True
+
+        # Update Player
+        player.apply_physics(is_pressing)
+        
+        # Handle Obstacles
+        for obs in obstacles:
+            obs.update()
+            if obs.top_rect.right < 0:
+                obstacles.remove(obs)
+                obstacles.append(Obstacle(SCREEN_WIDTH + 100))
+            
+            # Collision Detection
+            if player.rect.colliderect(obs.top_rect) or player.rect.colliderect(obs.bot_rect):
+                print("CRASH!")
+                running = False
+            
+            pygame.draw.rect(screen, COLOR_NEON_PINK, obs.top_rect)
+            pygame.draw.rect(screen, COLOR_NEON_PINK, obs.bot_rect)
+
+        # Screen Bounds Check
+        if player.rect.top <= 0 or player.rect.bottom >= SCREEN_HEIGHT:
+            running = False
+
+        player.draw(screen)
+        pygame.display.flip()
+        clock.tick(60)
+
+    pygame.quit()
+
+if __name__ == "__main__":
+    main()
